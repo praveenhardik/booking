@@ -1,0 +1,13 @@
+{
+  "name": "inpand-bus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "INPAND Bus — Direct RedBus-style Bus Ticket Booking, Seat Map & Travel Hub",
+  "main": "run.js",
+  "scripts": {
+    "start": "node run.js start",
+    "dev": "node run.js start",
+    "test": "node run.js test",
+    "check": "node run.js check"
+  }
+}

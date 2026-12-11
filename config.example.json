@@ -1,0 +1,13 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "external_api": {
+    "enabled": false,
+    "flight_api_url": "",
+    "flight_api_key": "",
+    "train_api_url": "",
+    "train_api_key": "",
+    "bus_api_url": "",
+    "bus_api_key": ""
+  }
+}

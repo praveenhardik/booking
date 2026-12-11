@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>INPAND Bus — Pay by UPI</title>
+  <style>
+    :root { --bg:#eff6ff; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#dbeafe; --brand:#2563eb; --ok:#15803d; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --brand:#60a5fa; --ok:#4ade80; } }
+    :root[data-theme="dark"] { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --brand:#60a5fa; --ok:#4ade80; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; padding:16px; }
+    .card { max-width:460px; margin:24px auto; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+    h1 { font-size:18px; margin:0 0 4px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .amount { font-size:30px; font-weight:800; margin:14px 0 4px; }
+    .row { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; }
+    .row span:first-child { color:var(--muted); }
+    .row strong { text-align:right; word-break:break-all; }
+    .btn { display:block; width:100%; padding:12px; border-radius:10px; border:0; font-weight:700; font-size:15px; text-align:center; text-decoration:none; cursor:pointer; margin-top:10px; }
+    .btn-primary { background:var(--brand); color:#fff; }
+    .btn-outline { background:transparent; color:var(--brand); border:1px solid var(--brand); }
+    .note { background:#fef9c3; color:#713f12; border-radius:10px; padding:10px 12px; font-size:13px; margin-top:14px; }
+    .hidden { display:none !important; }
+    .qr-box { text-align:center; margin:14px 0 4px; }
+    #qr { display:inline-block; background:#ffffff; padding:16px; border:1.5px solid #cbd5e1; border-radius:12px; }
+    .qr-box img, .qr-box svg { width:196px; height:196px; max-width:100%; display:block; image-rendering:pixelated; image-rendering:crisp-edges; shape-rendering:crispEdges; }
+    .qr-note { font-size:13px; color:var(--muted); margin-top:6px; }
+    .ok { color:var(--ok); font-weight:700; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>INPAND Bus — Pay by UPI</h1>
+    <div class="muted" id="merchant">Loading payment details…</div>
+    <div class="amount" id="amount">—</div>
+    <div class="row"><span>Pay to UPI ID</span><strong id="vpa">—</strong></div>
+    <div class="row"><span>Booking</span><strong id="route">—</strong></div>
+    <div class="row"><span>Payment app</span><strong id="app">—</strong></div>
+    <div class="row"><span>Status</span><strong id="status">—</strong></div>
+
+    <a id="openApp" class="btn btn-primary hidden" href="#">Open or Scan in UPI app to pay</a>
+
+    <div id="qrBox" class="qr-box hidden">
+      <div id="qr"></div>
+      <div class="qr-note">Scan with GPay, PhonePe, Paytm, or BHIM on your phone to pay the exact amount.</div>
+    </div>
+
+    <div class="note">
+      Pay the exact amount shown. After paying, go back to the booking page and enter the
+      12-digit UPI transaction ID (UTR) shown in your UPI app. Your ticket is confirmed only
+      after the payment is verified. Do not pay twice.
+    </div>
+    <div id="error" class="note hidden"></div>
+  </div>
+
+  <script>
+    (function () {
+      var ref = new URLSearchParams(location.search).get("ref") || "";
+      var el = function (id) { return document.getElementById(id); };
+      var labels = { PENDING_PAYMENT: "Not sent yet", AWAITING_UPI_PAYMENT: "Waiting for payment",
+        PAYMENT_SUBMITTED: "Under verification", CONFIRMED: "Confirmed", PAYMENT_DECLINED: "Not completed" };
+      function inr(n) { return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+      if (!ref) { el("merchant").textContent = "Missing payment reference."; return; }
+      fetch("/api/payments/request?ref=" + encodeURIComponent(ref), { cache: "no-store" })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Payment not found."); return j; }); })
+        .then(function (p) {
+          el("merchant").textContent = "Paying " + p.merchant;
+          el("amount").textContent = inr(p.amount);
+          el("vpa").textContent = p.merchant_vpa;
+          el("route").textContent = p.route;
+          el("app").textContent = p.app;
+          el("status").textContent = labels[p.status] || p.status;
+          if (p.status === "PENDING_PAYMENT" || p.status === "AWAITING_UPI_PAYMENT") {
+            var isAndroid = /Android/i.test(navigator.userAgent);
+            var a = el("openApp");
+            a.href = isAndroid && p.android_intent ? p.android_intent : p.upi_uri;
+            a.classList.remove("hidden");
+            fetch("/api/payments/qr?ref=" + encodeURIComponent(ref), { cache: "no-store" })
+              .then(function (r) { return r.json(); })
+              .then(function (j) {
+                if (j.png_data_uri) {
+                  var img = document.createElement("img");
+                  img.src = j.png_data_uri;
+                  img.alt = "Scan UPI QR";
+                  el("qr").innerHTML = "";
+                  el("qr").appendChild(img);
+                  el("qrBox").classList.remove("hidden");
+                } else if (j.svg) {
+                  el("qr").innerHTML = j.svg;
+                  el("qrBox").classList.remove("hidden");
+                }
+              })
+              .catch(function () {});
+          }
+          if (p.status === "PAYMENT_SUBMITTED" || p.status === "CONFIRMED") {
+            el("status").className = "ok";
+          }
+        })
+        .catch(function (e) {
+          el("merchant").textContent = "Could not load payment details.";
+          el("error").textContent = e.message;
+          el("error").classList.remove("hidden");
+        });
+    })();
+  </script>
+</body>
+</html>

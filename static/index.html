@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INPAND Bus — Online Bus Ticket Booking, Seat Map &amp; Travel Hub</title>
+  <link rel="stylesheet" href="/styles.css?v=inpand-roles-v19" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">&#128652;</span>
+        <div>
+          <h1>INPAND Bus</h1>
+          <p class="subtitle">Online Bus Tickets &bull; Flights &bull; IRCTC Trains</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="dataModeBadge" class="badge badge-info">Local Dataset</span>
+        <span id="userGreetingPill" class="user-pill hidden"></span>
+        <button id="openLoginBtn" class="btn btn-outline btn-sm" type="button">Login to Book</button>
+        <button id="logoutBtn" class="btn btn-outline btn-sm hidden" type="button">Logout</button>
+        <button id="openBookingsBtn" class="btn btn-outline" type="button">
+          My Bookings <span id="bookingsCount" class="pill-count">0</span>
+        </button>
+        <button id="openManagerBtn" class="btn btn-outline hidden" type="button">
+          Manager Panel <span id="managerPendingCount" class="pill-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mode-tabs-wrap">
+    <div class="container mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode="bus" type="button" role="tab" aria-selected="true">
+        <span class="tab-icon">&#128652;</span>
+        <span>
+          <strong>Bus</strong>
+          <small>RedBus · Zingbus · AbhiBus</small>
+        </span>
+      </button>
+      <button class="mode-tab" data-mode="flight" type="button" role="tab" aria-selected="false">
+        <span class="tab-icon">&#9992;&#65039;</span>
+        <span>
+          <strong>Flight</strong>
+          <small>AirAsia · Air India · IndiGo · All Sites</small>
+        </span>
+      </button>
+      <button class="mode-tab" data-mode="train" type="button" role="tab" aria-selected="false">
+        <span class="tab-icon">&#128646;</span>
+        <span>
+          <strong>Train (IRCTC)</strong>
+          <small>IRCTC Output &amp; Prices</small>
+        </span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- ==================== BUS PANEL ==================== -->
+    <section id="busSection" class="mode-panel active">
+      <div class="inpand-hero">
+        <div class="inpand-hero-inner">
+          <div>
+            <span class="inpand-hero-kicker">INDIA'S TRUSTED BUS TICKET PORTAL</span>
+            <h2>Book Bus Tickets Online with INPAND Bus</h2>
+            <p>Live AC Sleeper &amp; Seater seat maps, zero booking hassle, and instant fare comparison across RedBus, AbhiBus &amp; Zingbus.</p>
+          </div>
+          <div class="inpand-hero-badges">
+            <span>&#10004; Live Seat Map</span>
+            <span>&#10004; Lowest Fare Sync</span>
+            <span>&#10004; Instant UPI Pay</span>
+          </div>
+        </div>
+      </div>
+
+      <form id="busSearchForm" class="search-card inpand-search-overlap">
+        <div class="search-grid bus-grid">
+          <div class="field">
+            <label for="busFrom">From City</label>
+            <input id="busFrom" list="cityOptions" value="Bangalore" placeholder="e.g. Bangalore" required />
+          </div>
+          <button type="button" class="swap-btn" data-swap="busFrom,busTo" title="Swap cities">&#8644;</button>
+          <div class="field">
+            <label for="busTo">To City</label>
+            <input id="busTo" list="cityOptions" value="Chennai" placeholder="e.g. Chennai" required />
+          </div>
+          <div class="field">
+            <label for="busDate">Travel Date</label>
+            <input id="busDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="busPlatform">Bus Platform</label>
+            <select id="busPlatform">
+              <option value="All">All (RedBus, Zingbus, AbhiBus)</option>
+              <option value="RedBus">RedBus</option>
+              <option value="Zingbus">Zingbus</option>
+              <option value="AbhiBus">AbhiBus</option>
+            </select>
+          </div>
+          <div class="field field-action">
+            <button class="btn btn-primary" type="submit">Search Buses</button>
+          </div>
+        </div>
+        <div class="quick-routes">
+          <span>Popular bus routes:</span>
+          <button type="button" class="chip-route" data-mode="bus" data-from="Bangalore" data-to="Chennai">Bangalore &rarr; Chennai</button>
+          <button type="button" class="chip-route" data-mode="bus" data-from="Bangalore" data-to="Hyderabad">Bangalore &rarr; Hyderabad</button>
+          <button type="button" class="chip-route" data-mode="bus" data-from="Delhi" data-to="Jaipur">Delhi &rarr; Jaipur</button>
+          <button type="button" class="chip-route" data-mode="bus" data-from="Mumbai" data-to="Pune">Mumbai &rarr; Pune</button>
+        </div>
+      </form>
+
+      <div class="toolbar">
+        <div class="platform-pills" id="busPlatformPills">
+          <button type="button" class="pill active" data-platform="All">All Platforms</button>
+          <button type="button" class="pill pill-redbus" data-platform="RedBus">RedBus</button>
+          <button type="button" class="pill pill-zingbus" data-platform="Zingbus">Zingbus</button>
+          <button type="button" class="pill pill-abhibus" data-platform="AbhiBus">AbhiBus</button>
+        </div>
+        <div class="toolbar-right">
+          <span id="busSummaryText" class="summary-text"></span>
+        </div>
+      </div>
+
+      <div id="busResults" class="results-list"></div>
+
+      <!-- Confirmed Bus Comparison Section -->
+      <section id="busComparisonPanel" class="comparison-panel hidden">
+        <div class="comparison-header">
+          <div>
+            <span class="badge badge-success">Bus Confirmed</span>
+            <h2 id="confirmedBusTitle">Price Comparison across RedBus, AbhiBus &amp; Zingbus</h2>
+            <p id="confirmedBusMeta" class="muted"></p>
+          </div>
+          <button id="closeComparisonBtn" class="btn btn-outline btn-sm" type="button">Change Bus / Seats</button>
+        </div>
+        <div id="busComparisonCards" class="comparison-grid"></div>
+      </section>
+    </section>
+
+    <!-- ==================== FLIGHT PANEL ==================== -->
+    <section id="flightSection" class="mode-panel">
+      <div class="inpand-hero flight-hero">
+        <div class="inpand-hero-inner">
+          <div>
+            <span class="inpand-hero-kicker">LIVE MULTI-PORTAL FLIGHT HUB</span>
+            <h2>Compare &amp; Book Flights Across All Travel Portals</h2>
+            <p>Live fares &amp; seat availability across Airline Direct, MakeMyTrip, Goibibo, Cleartrip &amp; EaseMyTrip for AirAsia, Air India, IndiGo, Akasa Air &amp; SpiceJet.</p>
+          </div>
+          <div class="inpand-hero-badges">
+            <span>&#10004; 5-Portal Fare Compare</span>
+            <span>&#10004; Live Seat Sync</span>
+            <span>&#10004; Instant Coupons</span>
+          </div>
+        </div>
+      </div>
+
+      <form id="flightSearchForm" class="search-card inpand-search-overlap">
+        <div class="search-grid flight-grid">
+          <div class="field">
+            <label for="flightFrom">From (City / Airport)</label>
+            <input id="flightFrom" list="cityOptions" value="Bangalore" placeholder="e.g. Bangalore (BLR)" required />
+          </div>
+          <button type="button" class="swap-btn" data-swap="flightFrom,flightTo" title="Swap airports">&#8644;</button>
+          <div class="field">
+            <label for="flightTo">To (City / Airport)</label>
+            <input id="flightTo" list="cityOptions" value="Delhi" placeholder="e.g. Delhi (DEL)" required />
+          </div>
+          <div class="field">
+            <label for="flightDate">Departure Date</label>
+            <input id="flightDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="flightCabin">Cabin Class</label>
+            <select id="flightCabin">
+              <option value="Economy">Economy</option>
+              <option value="Premium Economy">Premium Economy</option>
+              <option value="Business">Business</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="flightPax">Travellers</label>
+            <select id="flightPax">
+              <option value="1">1 Adult</option>
+              <option value="2">2 Adults</option>
+              <option value="3">3 Adults</option>
+              <option value="4">4 Adults</option>
+            </select>
+          </div>
+          <div class="field field-action">
+            <button class="btn btn-primary" type="submit">Search Flights</button>
+          </div>
+        </div>
+        <div class="flight-extra-bar">
+          <label class="checkbox-label">
+            <input id="flightNonstop" type="checkbox" /> Non-stop flights only
+          </label>
+          <div class="quick-routes">
+            <span>Popular flight routes:</span>
+            <button type="button" class="chip-route" data-mode="flight" data-from="Bangalore" data-to="Delhi">BLR &rarr; DEL</button>
+            <button type="button" class="chip-route" data-mode="flight" data-from="Mumbai" data-to="Delhi">BOM &rarr; DEL</button>
+            <button type="button" class="chip-route" data-mode="flight" data-from="Bangalore" data-to="Chennai">BLR &rarr; MAA</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="flightDateStrip" class="fare-calendar-strip"></div>
+
+      <div class="toolbar">
+        <div class="platform-pills" id="flightAirlinePills">
+          <button type="button" class="pill active" data-airline="All">All Airlines</button>
+          <button type="button" class="pill" data-airline="AirAsia">AirAsia</button>
+          <button type="button" class="pill" data-airline="Air India">Air India</button>
+          <button type="button" class="pill" data-airline="IndiGo">IndiGo</button>
+          <button type="button" class="pill" data-airline="Akasa Air">Akasa Air</button>
+          <button type="button" class="pill" data-airline="SpiceJet">SpiceJet</button>
+          <button type="button" class="pill" data-airline="Air India Express">Air India Express</button>
+        </div>
+        <div class="toolbar-right" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <select id="flightPortalFilter" class="pill" aria-label="Flight Booking Website">
+            <option value="All">All Websites (Direct, MMT, Goibibo, Cleartrip, EMT)</option>
+            <option value="Airline Direct">Airline Direct</option>
+            <option value="MakeMyTrip">MakeMyTrip</option>
+            <option value="Goibibo">Goibibo</option>
+            <option value="Cleartrip">Cleartrip</option>
+            <option value="EaseMyTrip">EaseMyTrip</option>
+          </select>
+          <select id="flightSortSelect" class="pill" aria-label="Sort flights">
+            <option value="cheapest">Sort: Cheapest First</option>
+            <option value="fastest">Sort: Fastest Duration</option>
+            <option value="departure">Sort: Earliest Departure</option>
+          </select>
+          <span id="flightSummaryText" class="summary-text"></span>
+        </div>
+      </div>
+      <div id="flightResults" class="results-list"></div>
+    </section>
+
+    <!-- ==================== TRAIN (IRCTC) PANEL ==================== -->
+    <section id="trainSection" class="mode-panel">
+      <div class="irctc-banner">
+        <div class="irctc-banner-left">
+          <span class="irctc-crest">IRCTC</span>
+          <div>
+            <h2>IRCTC Next Generation eTicketing System — Train Search &amp; Live Availability</h2>
+            <p>Displays trains running on your date, 7-day schedule (M T W T F S S), 5-day class availability matrix &amp; exact IRCTC fares</p>
+          </div>
+        </div>
+        <div class="irctc-view-toggle">
+          <button type="button" class="pill active" data-irctc-view="cards">IRCTC Website View</button>
+          <button type="button" class="pill" data-irctc-view="raw">IRCTC Output Table</button>
+        </div>
+      </div>
+
+      <form id="trainSearchForm" class="search-card irctc-search-card">
+        <div class="search-grid train-grid">
+          <div class="field">
+            <label for="trainFrom">From Station / City</label>
+            <input id="trainFrom" list="cityOptions" value="Bangalore" placeholder="e.g. Bangalore (SBC)" required />
+          </div>
+          <button type="button" class="swap-btn" data-swap="trainFrom,trainTo" title="Swap stations">&#8644;</button>
+          <div class="field">
+            <label for="trainTo">To Station / City</label>
+            <input id="trainTo" list="cityOptions" value="Chennai" placeholder="e.g. Chennai (MAS)" required />
+          </div>
+          <div class="field">
+            <label for="trainDate">Journey Date</label>
+            <input id="trainDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="trainQuota">Quota</label>
+            <select id="trainQuota">
+              <option value="GENERAL">GENERAL</option>
+              <option value="TATKAL">TATKAL</option>
+              <option value="PREMIUM TATKAL">PREMIUM TATKAL</option>
+              <option value="LADIES">LADIES</option>
+              <option value="SENIOR CITIZEN">SENIOR CITIZEN</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="trainPax">Passengers</label>
+            <select id="trainPax">
+              <option value="1">1 Passenger</option>
+              <option value="2">2 Passengers</option>
+              <option value="3">3 Passengers</option>
+              <option value="4">4 Passengers</option>
+            </select>
+          </div>
+          <div class="field field-action">
+            <button class="btn btn-irctc" type="submit">Search Trains</button>
+          </div>
+        </div>
+        <div class="quick-routes">
+          <span>Popular IRCTC routes:</span>
+          <button type="button" class="chip-route" data-mode="train" data-from="Bangalore" data-to="Chennai">SBC &rarr; MAS</button>
+          <button type="button" class="chip-route" data-mode="train" data-from="Bangalore" data-to="Hyderabad">SBC &rarr; KCG</button>
+          <button type="button" class="chip-route" data-mode="train" data-from="Bangalore" data-to="Delhi">SBC &rarr; NDLS</button>
+          <button type="button" class="chip-route" data-mode="train" data-from="Mumbai" data-to="Delhi">MMCT &rarr; NDLS</button>
+        </div>
+      </form>
+
+      <div class="toolbar">
+        <div class="platform-pills" id="trainClassPills">
+          <button type="button" class="pill active" data-class="All">All Classes</button>
+          <button type="button" class="pill" data-class="1A">1A AC First</button>
+          <button type="button" class="pill" data-class="2A">2A AC 2 Tier</button>
+          <button type="button" class="pill" data-class="3A">3A AC 3 Tier</button>
+          <button type="button" class="pill" data-class="3E">3E Economy</button>
+          <button type="button" class="pill" data-class="SL">SL Sleeper</button>
+          <button type="button" class="pill" data-class="CC">CC Chair Car</button>
+          <button type="button" class="pill" data-class="EC">EC Exec Chair</button>
+        </div>
+        <span id="trainSummaryText" class="summary-text"></span>
+      </div>
+      <div id="trainResults" class="results-list"></div>
+      <pre id="trainRawOutput" class="irctc-raw-box hidden"></pre>
+    </section>
+  </main>
+
+  <datalist id="cityOptions"></datalist>
+
+  <!-- ==================== SEAT SELECTION MODAL (BUS) ==================== -->
+  <div id="seatModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="seatModal"></div>
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="seatModalTitle">Select Lower / Upper Seats &amp; Confirm Bus</h3>
+          <p id="seatModalSub" class="muted"></p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="seatModal">&times;</button>
+      </div>
+      <div class="modal-body seat-modal-body">
+        <div>
+          <div class="seat-summary-bar">
+            <div id="seatSummary" class="seat-summary"></div>
+            <label class="seat-date-picker">
+              <span>Date:</span>
+              <input id="seatModalDate" type="date" aria-label="Change bus travel date" />
+            </label>
+          </div>
+          <div id="seatLegend" class="seat-legend"></div>
+          <div id="seatPriceFilterBar" class="seat-price-filter-bar hidden"></div>
+          <div id="seatNotice" class="seat-notice hidden" role="status"></div>
+          <div id="busDecksContainer" class="decks-wrapper"></div>
+        </div>
+        <div class="seat-sidebar">
+          <div class="field">
+            <label for="boardingSelect">Boarding Point</label>
+            <select id="boardingSelect"></select>
+          </div>
+          <div class="field">
+            <label for="droppingSelect">Dropping Point</label>
+            <select id="droppingSelect"></select>
+          </div>
+          <div class="selected-seats-box">
+            <strong>Selected Seats:</strong>
+            <div id="selectedSeatsLabel" style="margin-top:4px;">None</div>
+          </div>
+          <p class="muted small-note">
+            Confirming your bus will show all available prices on <strong>RedBus</strong>, <strong>AbhiBus</strong>, and <strong>Zingbus</strong> side-by-side. Booking locks seats on all 3 sites.
+          </p>
+          <button id="confirmBusBtn" class="btn btn-primary btn-full" type="button">
+            Confirm Bus &amp; Compare Prices
+          </button>
+        </div>
+      </div>
+      <div class="mobile-seat-bar">
+        <div id="mobileSeatCount" class="mobile-seat-count">No seat selected</div>
+        <button id="mobileConfirmBtn" class="btn btn-primary" type="button" disabled>Confirm Bus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TRAIN SCHEDULE MODAL ==================== -->
+  <div id="scheduleModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="scheduleModal"></div>
+    <div class="modal-card">
+      <div class="modal-header irctc-modal-head">
+        <div>
+          <h3 id="scheduleTitle">Train Schedule</h3>
+          <p id="scheduleSub" class="muted-light"></p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="scheduleModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Station</th>
+              <th>Arrives</th>
+              <th>Departs</th>
+              <th>Halt</th>
+              <th>Day</th>
+              <th>Distance</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOOKING CONFIRMATION MODAL ==================== -->
+  <div id="bookingModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="bookingModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="bookingModalTitle">Confirm Booking</h3>
+          <p id="bookingModalSub" class="muted"></p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="bookingModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="bookingFareBreakdown" class="fare-box"></div>
+        <form id="bookingConfirmForm" class="booking-form">
+          <div class="booking-fields-row">
+            <div class="field">
+              <label for="passengerName">Primary Passenger Full Name</label>
+              <input id="passengerName" type="text" value="Arjun Kumar" required />
+            </div>
+            <div class="field">
+              <label for="passengerContact">Email / Phone (for e-Ticket)</label>
+              <input id="passengerContact" type="text" value="arjun@example.com" required />
+            </div>
+          </div>
+
+          <div class="payment-section">
+            <label class="payment-label">Select Payment Method</label>
+            <div id="paymentMethodGrid" class="payment-method-grid">
+              <button type="button" class="pay-opt active" data-pay="GPay">
+                <span class="pay-badge pay-gpay">G</span>
+                <span>GPay</span>
+              </button>
+              <button type="button" class="pay-opt" data-pay="PhonePe">
+                <span class="pay-badge pay-phonepe">Pe</span>
+                <span>PhonePe</span>
+              </button>
+              <button type="button" class="pay-opt" data-pay="Paytm">
+                <span class="pay-badge pay-paytm">Pt</span>
+                <span>Paytm</span>
+              </button>
+              <button type="button" class="pay-opt" data-pay="BHIM">
+                <span class="pay-badge pay-bhim">BH</span>
+                <span>BHIM</span>
+              </button>
+              <button type="button" class="pay-opt" data-pay="UPI">
+                <span class="pay-badge pay-upi">UPI</span>
+                <span>Other UPI</span>
+              </button>
+            </div>
+
+            <div id="upiInputGroup" class="field" style="margin-top:10px;">
+              <label id="upiInputLabel" for="upiIdInput">Enter GPay UPI ID (payment request will be sent here)</label>
+              <input id="upiIdInput" type="text" value="" placeholder="e.g. yourname@okicici" />
+            </div>
+
+          </div>
+
+          <div id="bookingErrorBox" class="error-box hidden"></div>
+          <button id="completeBookingBtn" class="btn btn-primary btn-full" type="submit">
+            Send Payment Request &amp; Book
+          </button>
+        </form>
+        <div id="paymentPendingBox" class="pending-box hidden"></div>
+        <div id="bookingReceipt" class="receipt-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== UPI PAYMENT REQUEST (approval popup) ==================== -->
+  <div id="upiRequestSheet" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="upiSheetApp">
+    <div class="modal-backdrop" data-close-modal="upiRequestSheet"></div>
+    <div class="modal-card upi-sheet">
+      <div class="upi-sheet-head">
+        <span id="upiSheetBadge" class="pay-badge pay-upi">UPI</span>
+        <div style="flex:1; min-width:0;">
+          <div class="upi-sheet-title">Payment request</div>
+          <div id="upiSheetApp" class="upi-sheet-sub"></div>
+        </div>
+        <button class="close-x" type="button" data-close-modal="upiRequestSheet" aria-label="Close">&times;</button>
+      </div>
+      <div class="upi-sheet-body">
+        <div id="upiSheetAmount" class="upi-sheet-amount"></div>
+        <div class="upi-sheet-merchant">To <strong id="upiSheetMerchant"></strong></div>
+        <div class="upi-sheet-rows">
+          <div><span id="upiSheetPayerLabel">Pay from UPI ID</span><strong id="upiSheetPayer"></strong></div>
+          <div><span>Request ID</span><strong id="upiSheetReqId"></strong></div>
+          <div><span>Booking</span><strong id="upiSheetRoute"></strong></div>
+        </div>
+        <div id="upiSheetError" class="error-box hidden"></div>
+        <div id="upiSheetQrBox" class="upi-qr-box hidden">
+          <div id="upiSheetQr" class="upi-qr"></div>
+          <div class="price-note" style="margin-top:8px;">Open or Scan in UPI app (GPay, PhonePe, Paytm, BHIM) to pay <strong id="upiSheetQrVpa"></strong></div>
+          <div id="upiSheetSelfPayNote" class="auth-context-banner hidden" style="margin-top:8px; font-size:12px;"></div>
+        </div>
+        <div class="upi-sheet-actions">
+          <button id="upiApproveBtn" type="button" class="btn btn-primary btn-full">Approve &amp; Pay</button>
+          <button id="upiDeclineBtn" type="button" class="btn btn-outline btn-full">Decline</button>
+        </div>
+        <p class="price-note upi-sheet-note">
+          Scan the QR above or tap <strong>Approve &amp; Pay</strong> to open or scan in UPI app to pay. Your ticket is confirmed after the payment is verified.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MY BOOKINGS MODAL ==================== -->
+  <div id="myBookingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="myBookingsModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3>My Bookings &amp; Payment Status</h3>
+          <p class="muted">Saved in local SQLite database</p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="myBookingsModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="bookingsHistoryList" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="managerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="managerModalTitle">
+    <div class="modal-backdrop" data-close-modal="managerModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="managerModalTitle">Manager Panel &mdash; Staff Approvals</h3>
+          <p class="muted">Staff accounts can log in only after a manager approves them.</p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="managerModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="managerMsg" class="auth-success-box hidden" style="margin-bottom:12px;"></div>
+        <div id="managerAccountsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIN / CREATE ACCOUNT / FORGOT PASSWORD MODAL ==================== -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-backdrop" data-close-modal="authModal"></div>
+    <div class="modal-card auth-card">
+      <div class="modal-header auth-head">
+        <div>
+          <h3 id="authModalTitle">Login to Book Ticket</h3>
+          <p id="authModalSub" class="muted">Sign in to continue booking buses, flights, or IRCTC trains</p>
+        </div>
+        <button class="close-x" type="button" data-close-modal="authModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="authContextBanner" class="auth-context-banner hidden" style="margin-bottom:12px;"></div>
+        <div id="authErrorBox" class="error-box hidden" style="margin-bottom:12px;"></div>
+        <div id="authSuccessBox" class="auth-success-box hidden" style="margin-bottom:12px;"></div>
+
+        <!-- VIEW 1: LOGIN -->
+        <div id="authLoginView">
+          <form id="authLoginForm" class="auth-form">
+            <div class="field">
+              <label for="loginIdentifier">Phone Number or Email</label>
+              <input id="loginIdentifier" type="text" placeholder="e.g. 9876543210 or name@gmail.com" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label for="loginPassword">Password</label>
+              <input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+            </div>
+            <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-full">Login to Book Ticket</button>
+          </form>
+          <div class="auth-sub-links">
+            <button id="showRegisterBtn" type="button" class="auth-link-btn">Create Account</button>
+            <button id="showForgotBtn" type="button" class="auth-link-btn">Forgot Password?</button>
+          </div>
+        </div>
+
+        <!-- VIEW 2: CREATE ACCOUNT -->
+        <div id="authRegisterView" class="hidden">
+          <form id="authRegisterForm" class="auth-form">
+            <div class="field">
+              <label for="regName">Full Name</label>
+              <input id="regName" type="text" placeholder="e.g. Praveen Kumar" required />
+            </div>
+            <div class="field">
+              <label for="regPhone">Phone Number (10 digits)</label>
+              <input id="regPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="e.g. 9876543210" required />
+            </div>
+            <div class="field">
+              <label for="regEmail">Registered Email Address (used for OTP recovery)</label>
+              <input id="regEmail" type="email" placeholder="e.g. name@gmail.com" required />
+            </div>
+            <div class="field">
+              <label for="regRole">Account Type</label>
+              <select id="regRole">
+                <option value="customer" selected>Customer</option>
+                <option value="staff">Staff (needs manager approval)</option>
+                <option value="manager">Manager</option>
+              </select>
+              <div id="regRoleNotice" class="role-notice" role="status"></div>
+            </div>
+            <div class="field">
+              <label for="regPassword">Password (min 6 characters)</label>
+              <input id="regPassword" type="password" minlength="6" placeholder="Create password" autocomplete="new-password" required />
+            </div>
+            <div class="field">
+              <label for="regConfirmPassword">Confirm Password</label>
+              <input id="regConfirmPassword" type="password" minlength="6" placeholder="Re-enter password" autocomplete="new-password" required />
+            </div>
+            <button id="registerSubmitBtn" type="submit" class="btn btn-primary btn-full">Create Account &amp; Login</button>
+          </form>
+          <div class="auth-sub-links">
+            <button type="button" class="auth-link-btn auth-back-login-btn">Back to Login</button>
+          </div>
+        </div>
+
+        <!-- VIEW 3: FORGOT PASSWORD (AUTO-SHOW REGISTERED EMAIL + OTP) -->
+        <div id="authForgotView" class="hidden">
+          <form id="authForgotForm" class="auth-form">
+            <div class="field">
+              <label for="forgotPhone">Registered Phone Number</label>
+              <input id="forgotPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Enter your 10-digit registered phone number" required />
+              <div id="forgotLookupStatus" class="price-note" style="margin-top:4px;"></div>
+            </div>
+            <div class="field">
+              <label for="forgotEmailDisplay">Registered Email (appears automatically for phone number)</label>
+              <input id="forgotEmailDisplay" type="text" class="auth-email-auto" readonly placeholder="Registered email will appear here automatically..." />
+            </div>
+            <button id="sendForgotOtpBtn" type="button" class="btn btn-primary btn-full" disabled>
+              Send OTP to Registered Mail
+            </button>
+
+            <div id="forgotOtpSection" class="auth-otp-box hidden">
+              <div id="forgotOtpInfo" class="price-note" style="color:#1e40af; font-weight:600;"></div>
+              <div class="field">
+                <label for="forgotOtp">Enter 6-Digit OTP</label>
+                <input id="forgotOtp" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" autocomplete="one-time-code" />
+              </div>
+              <div class="field">
+                <label for="forgotNewPassword">New Password (min 6 characters)</label>
+                <input id="forgotNewPassword" type="password" minlength="6" placeholder="Enter new password" autocomplete="new-password" />
+              </div>
+              <div class="field">
+                <label for="forgotConfirmPassword">Confirm New Password</label>
+                <input id="forgotConfirmPassword" type="password" minlength="6" placeholder="Re-enter new password" autocomplete="new-password" />
+              </div>
+              <button id="resetPasswordSubmitBtn" type="submit" class="btn btn-primary btn-full">
+                Verify OTP &amp; Reset Password
+              </button>
+            </div>
+          </form>
+          <div class="auth-sub-links">
+            <button type="button" class="auth-link-btn auth-back-login-btn">Back to Login</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=inpand-roles-v19"></script>
+</body>
+</html>

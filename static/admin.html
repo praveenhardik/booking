@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>INPAND Bus — Payment Verification</title>
+  <style>
+    :root { --bg:#eff6ff; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#dbeafe; --brand:#2563eb; --bad:#1e40af; --ok:#15803d; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --brand:#60a5fa; --bad:#f87171; --ok:#4ade80; } }
+    :root[data-theme="dark"] { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --brand:#60a5fa; --bad:#f87171; --ok:#4ade80; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; padding:16px; }
+    header { max-width:960px; margin:0 auto 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    h1 { font-size:18px; margin:0; }
+    input { padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font-size:14px; }
+    button { padding:8px 14px; border-radius:8px; border:0; font-weight:700; cursor:pointer; color:#fff; background:var(--brand); }
+    button.bad { background:var(--bad); }
+    button:disabled { opacity:.5; cursor:default; }
+    .grid { max-width:960px; margin:0 auto; display:grid; gap:12px; }
+    .item { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:8px; }
+    .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:6px 14px; }
+    .meta div span { color:var(--muted); display:block; font-size:12px; }
+    .utr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:15px; font-weight:800; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .msg { color:var(--muted); font-size:13px; }
+    .err { color:var(--bad); font-size:13px; }
+    .empty { color:var(--muted); text-align:center; padding:30px; }
+    .hidden { display:none !important; }
+    .warn { background:#fef9c3; color:#713f12; border-radius:10px; padding:10px 12px; font-size:13px; max-width:960px; margin:0 auto 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>INPAND Bus — Payment verification</h1>
+    <div class="actions">
+      <input id="key" type="password" placeholder="Admin key" autocomplete="off" />
+      <button id="load" type="button">Load</button>
+      <span id="status" class="msg"></span>
+    </div>
+  </header>
+
+  <div class="warn">
+    Check every UTR and amount in your bank statement or UPI app history before you verify. Verifying confirms the ticket
+    and cannot be undone from here. Reject only if the money did not arrive.
+  </div>
+
+  <div id="list" class="grid"></div>
+
+  <script>
+    (function () {
+      var keyEl = document.getElementById("key");
+      var listEl = document.getElementById("list");
+      var statusEl = document.getElementById("status");
+      var timer = null;
+      try { keyEl.value = sessionStorage.getItem("adminKey") || ""; } catch (e) {}
+
+      function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+      function inr(n) { return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+      function call(path, body) {
+        var headers = { "X-Admin-Key": keyEl.value.trim() };
+        var opts = { headers: headers, cache: "no-store" };
+        if (body) { headers["Content-Type"] = "application/json"; opts.method = "POST"; opts.body = JSON.stringify(body); }
+        return fetch(path, opts).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error(j.error || ("Request failed (" + r.status + ")"));
+            return j;
+          });
+        });
+      }
+
+      function render(payments) {
+        if (!payments.length) { listEl.innerHTML = '<div class="empty">No payments waiting for verification.</div>'; return; }
+        listEl.innerHTML = payments.map(function (p) {
+          return '<div class="item" data-id="' + esc(p.booking_id) + '">' +
+            '<div class="meta">' +
+              '<div><span>UTR (UPI transaction ID)</span><div class="utr">' + esc(p.utr) + '</div></div>' +
+              '<div><span>Amount expected</span>' + inr(p.amount) + '</div>' +
+              '<div><span>Customer</span>' + esc(p.customer) + '</div>' +
+              '<div><span>Contact</span>' + esc(p.contact || "—") + '</div>' +
+              '<div><span>Paid from UPI ID</span>' + esc(p.payer_upi || "—") + '</div>' +
+              '<div><span>Route</span>' + esc(p.route) + '</div>' +
+              '<div><span>Provider</span>' + esc(p.provider) + '</div>' +
+              '<div><span>Submitted</span>' + esc(p.utr_submitted_at) + '</div>' +
+              '<div><span>Booking ID</span>' + esc(p.booking_id) + '</div>' +
+            '</div>' +
+            '<div class="actions">' +
+              '<label class="msg">Amount received (₹) <input class="recv" type="text" inputmode="decimal" value="' + esc(Number(p.amount).toFixed(2)) + '" style="width:120px" /></label>' +
+              '<button type="button" class="verify">Verify &amp; confirm ticket</button>' +
+              '<button type="button" class="bad reject">Reject (not received)</button>' +
+              '<span class="err row-err"></span>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }
+
+      function load() {
+        if (!keyEl.value.trim()) { statusEl.textContent = "Enter the admin key."; return; }
+        try { sessionStorage.setItem("adminKey", keyEl.value.trim()); } catch (e) {}
+        return call("/api/admin/payments").then(function (j) {
+          render(j.payments || []);
+          statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
+        }).catch(function (e) {
+          listEl.innerHTML = "";
+          statusEl.textContent = e.message;
+        });
+      }
+
+      listEl.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button");
+        if (!btn) return;
+        var item = btn.closest(".item");
+        var rowErr = item.querySelector(".row-err");
+        var id = item.getAttribute("data-id");
+        rowErr.textContent = "";
+        if (btn.classList.contains("verify")) {
+          var recv = item.querySelector(".recv").value.trim();
+          if (!recv) { rowErr.textContent = "Enter the amount received."; return; }
+          btn.disabled = true;
+          call("/api/admin/payments/verify", { booking_id: id, amount_received: recv })
+            .then(function () { load(); })
+            .catch(function (e) { btn.disabled = false; rowErr.textContent = e.message; });
+        } else if (btn.classList.contains("reject")) {
+          if (!window.confirm("Reject this payment? The booking will not be confirmed.")) return;
+          btn.disabled = true;
+          call("/api/admin/payments/reject", { booking_id: id })
+            .then(function () { load(); })
+            .catch(function (e) { btn.disabled = false; rowErr.textContent = e.message; });
+        }
+      });
+
+      document.getElementById("load").addEventListener("click", load);
+      keyEl.addEventListener("keydown", function (e) { if (e.key === "Enter") load(); });
+      timer = setInterval(function () { if (keyEl.value.trim()) load(); }, 5000);
+      if (keyEl.value.trim()) load();
+    })();
+  </script>
+</body>
+</html>

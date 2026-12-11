@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+config.json
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+node_modules/
